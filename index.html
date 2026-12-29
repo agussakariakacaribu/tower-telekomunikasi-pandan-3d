@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tower Telekomunikasi</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --foreground: #0f172a;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --secondary: #e2e8f0;
+      --secondary-foreground: #0f172a;
+      --muted-foreground: #475569;
+      --accent: #f1f5f9;
+      --success: #16a34a;
+      --error: #dc2626;
+    }
+    html.dark {
+      --background: #0b1120;
+      --foreground: #e2e8f0;
+      --card: #111827;
+      --border: #334155;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --secondary: #1e293b;
+      --secondary-foreground: #e2e8f0;
+      --muted-foreground: #94a3b8;
+      --accent: #1e293b;
+      --success: #22c55e;
+      --error: #ef4444;
+    }
+    html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+    canvas { touch-action: none; display: block; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+    .scroll-thin::-webkit-scrollbar { width: 5px; height: 5px; }
+    .scroll-thin::-webkit-scrollbar-thumb { background: var(--border); border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased flex flex-col h-screen w-screen overflow-hidden select-none">
+
+  <!-- Top Header -->
+  <header class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-[var(--border)] bg-[var(--card)] shrink-0">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-2.5 h-2.5 rounded-full bg-[var(--primary)] shrink-0"></div>
+      <div class="min-w-0">
+        <h1 class="text-sm font-semibold truncate">Tower Telekomunikasi</h1>
+        <p class="text-xs text-[var(--muted-foreground)] truncate">Kab. Dairi (Situs SE) · 20 Panel Segitiga · 543 Batang · 39 Antena/RRU · 6×Ø500 (-11.5m) Optimal</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-1.5 flex-wrap text-xs">
+      <button data-cam="ssi" class="cam-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">Full SSI</button>
+      <button data-cam="tower" class="cam-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)]">Tower 72m</button>
+      <button data-cam="top" class="cam-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)]">Puncak & Antena</button>
+      <button data-cam="fnd" class="cam-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)]">Pondasi & Tanah</button>
+      <button data-cam="front" class="cam-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)]">Depan</button>
+      <button data-cam="plan" class="cam-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)]">Denah 3-Kaki</button>
+      <button id="themeBtn" title="Ganti Tema Terang/Gelap" class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)]">🌙 Gelap</button>
+      <button id="toggleSidebarBtn" class="sm:hidden px-2 py-1 rounded border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)]">Panel</button>
+    </div>
+  </header>
+
+  <div class="flex flex-1 min-h-0 relative overflow-hidden">
+    <!-- 3D Viewport -->
+    <main class="flex-1 relative min-w-0 min-h-0 bg-[var(--background)]">
+      <canvas id="viewport" class="w-full h-full"></canvas>
+
+      <!-- Top-Left KPI Badges -->
+      <div class="pointer-events-none absolute top-2.5 left-2.5 flex flex-wrap gap-1.5 max-w-[85%]">
+        <div class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)]/90 backdrop-blur text-xs">
+          <span class="text-[var(--muted-foreground)]">Max D/C:</span>
+          <span class="font-mono font-semibold ml-1">0.963</span>
+          <span class="text-[var(--success)] ml-1 font-medium">OK (0 #)</span>
+        </div>
+        <div class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)]/90 backdrop-blur text-xs">
+          <span class="text-[var(--muted-foreground)]">T1 Fixed / SSI:</span>
+          <span class="font-mono font-semibold ml-1">1.430 s / 1.482 s</span>
+        </div>
+        <div class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)]/90 backdrop-blur text-xs">
+          <span class="text-[var(--muted-foreground)]">Pondasi:</span>
+          <span id="fndBadgeText" class="font-semibold ml-1 text-[var(--success)]">6×Ø500 (-11.5m) · 24.65 m³</span>
+        </div>
+      </div>
+
+      <!-- Bottom-Left Legend -->
+      <div id="legendBox" class="pointer-events-none absolute bottom-2.5 left-2.5 p-2.5 rounded-md border border-[var(--border)] bg-[var(--card)]/92 backdrop-blur text-xs space-y-1.5 max-w-[270px]"></div>
+
+      <!-- Bottom-Right Controls Hint -->
+      <div class="pointer-events-none hidden md:block absolute bottom-2.5 right-2.5 px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--card)]/85 backdrop-blur text-xs text-[var(--muted-foreground)]">
+        Drag: Putar 360° · Scroll: Zoom · Shift+Drag / Klik Kanan: Geser · Klik Batang/Tiang: Inspeksi
+      </div>
+
+      <!-- Hover Tooltip -->
+      <div id="hoverTip" class="pointer-events-none hidden absolute z-20 px-2.5 py-2 rounded-md border border-[var(--border)] bg-[var(--card)] shadow-lg text-xs max-w-[260px]"></div>
+    </main>
+
+    <!-- Right Controls & Inspector Sidebar -->
+    <aside id="sidebar" class="hidden sm:flex flex-col w-72 lg:w-80 border-l border-[var(--border)] bg-[var(--card)] overflow-y-auto scroll-thin shrink-0 z-10 sm:relative absolute right-0 top-0 bottom-0 shadow-xl sm:shadow-none">
+      <div class="p-3 space-y-3.5 text-xs">
+
+        <!-- Optimal Foundation Spec -->
+        <section class="space-y-1.5">
+          <h2 class="font-semibold uppercase tracking-wide text-xs">Pondasi Optimal 3D (SSI)</h2>
+          <div class="p-2 rounded border border-[var(--border)] bg-[var(--background)] leading-snug text-[var(--muted-foreground)]">
+            <div class="font-semibold text-[var(--success)] mb-0.5">6× Bored Pile Ø500 mm (L = 10 m, Tip −11.5 m)</div>
+            2 tiang/kaki (s=1.5m=3D, Tripod Rig) tertanam 2.5–3.1 m di lapisan keras qc≥200 kg/cm² · Pile Cap 2.40×1.20×0.85 m · Pedestal 0.65×0.65×1.35 m · Tie Beam 0.40×0.55 m · fc'=30 MPa.
+          </div>
+        </section>
+
+        <!-- Color Mode -->
+        <section class="space-y-1.5 border-t border-[var(--border)] pt-3">
+          <h2 class="font-semibold uppercase tracking-wide text-xs">Mode Warna Tower</h2>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button data-color="dc" class="color-btn px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">Rasio D/C</button>
+            <button data-color="type" class="color-btn px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]">Tipe Batang</button>
+          </div>
+        </section>
+
+        <!-- Deformation & Modal Cases -->
+        <section class="space-y-2 border-t border-[var(--border)] pt-3">
+          <h2 class="font-semibold uppercase tracking-wide text-xs">Deformasi & Ragam Getar</h2>
+          <select id="caseSelect" class="w-full px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] text-xs">
+            <option value="none">Undeformed (Geometri As-Built)</option>
+            <option value="wind0" selected>Angin Ultimit 0° — Tekan Maks (u = 0.839 m)</option>
+            <option value="wind180">Angin Ultimit 180° — Uplift Maks (u = 0.749 m)</option>
+            <option value="wind60">Angin Ultimit 60° — TIA-222-I (u = 0.764 m)</option>
+            <option value="seis0">Gempa Aktual SE — SNI 1726 (u = 0.650 m)</option>
+            <option value="mode1">Mode 1 — Lentur Utama (T1 = 1.430 s)</option>
+            <option value="mode2">Mode 2 — Lentur Ortogonal (T2 = 1.430 s)</option>
+            <option value="mode3">Mode 3 — Lentur Orde-2 (T3 = 0.451 s)</option>
+          </select>
+
+          <div class="space-y-1">
+            <div class="flex justify-between">
+              <label for="scaleSlider" class="text-[var(--muted-foreground)]">Skala Deformasi</label>
+              <span id="scaleVal" class="font-mono font-semibold">8×</span>
+            </div>
+            <input id="scaleSlider" type="range" min="0" max="20" step="1" value="8" class="w-full accent-[var(--primary)]" />
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-0.5">
+            <button id="animBtn" class="flex-1 px-2.5 py-1.5 rounded border border-[var(--border)] bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium">⏸ Pause</button>
+            <label class="flex items-center gap-1.5 text-[var(--muted-foreground)] cursor-pointer">
+              <input id="chkGhost" type="checkbox" checked class="accent-[var(--primary)]" /> Ghost
+            </label>
+          </div>
+        </section>
+
+        <!-- Layer Toggles -->
+        <section class="space-y-1.5 border-t border-[var(--border)] pt-3">
+          <h2 class="font-semibold uppercase tracking-wide text-xs">Layer 3D</h2>
+          <div class="grid grid-cols-2 gap-1.5">
+            <label class="flex items-center gap-1.5 p-1.5 rounded border border-[var(--border)] bg-[var(--background)] cursor-pointer">
+              <input id="chkAnt" type="checkbox" checked class="accent-[var(--primary)]" /> Antena (39)
+            </label>
+            <label class="flex items-center gap-1.5 p-1.5 rounded border border-[var(--border)] bg-[var(--background)] cursor-pointer">
+              <input id="chkFnd" type="checkbox" checked class="accent-[var(--primary)]" /> Pondasi
+            </label>
+            <label class="flex items-center gap-1.5 p-1.5 rounded border border-[var(--border)] bg-[var(--background)] cursor-pointer">
+              <input id="chkSoil" type="checkbox" checked class="accent-[var(--primary)]" /> Lapisan Tanah
+            </label>
+            <label class="flex items-center gap-1.5 p-1.5 rounded border border-[var(--border)] bg-[var(--background)] cursor-pointer">
+              <input id="chkSprings" type="checkbox" checked class="accent-[var(--primary)]" /> Pegas p-y/t-z
+            </label>
+            <label class="flex items-center gap-1.5 p-1.5 rounded border border-[var(--border)] bg-[var(--background)] cursor-pointer col-span-2">
+              <input id="chkLabels" type="checkbox" checked class="accent-[var(--primary)]" /> Penggaris Elevasi & Grid Lahan 10×10 m
+            </label>
+          </div>
+        </section>
+
+        <!-- Inspector -->
+        <section class="space-y-1.5 border-t border-[var(--border)] pt-3">
+          <h2 class="font-semibold uppercase tracking-wide text-xs">Inspektor Elemen Terpilih</h2>
+          <div id="inspectorBox" class="p-2.5 rounded-md border border-[var(--border)] bg-[var(--background)] space-y-1.5 text-xs"></div>
+        </section>
+
+        <!-- Key Specs -->
+        <section class="space-y-1.5 border-t border-[var(--border)] pt-3">
+          <h2 class="font-semibold uppercase tracking-wide text-xs">Parameter Kunci (Desain Optimal)</h2>
+          <div class="grid grid-cols-2 gap-1.5 text-xs">
+            <div class="p-2 rounded border border-[var(--border)] bg-[var(--background)]">
+              <div class="text-[var(--muted-foreground)]">Lebar Base / Top</div>
+              <div class="font-mono font-semibold">5.777 m / 1.30 m</div>
+            </div>
+            <div class="p-2 rounded border border-[var(--border)] bg-[var(--background)]">
+              <div class="text-[var(--muted-foreground)]">Leg Bawah Baru</div>
+              <div class="font-mono font-semibold">EA175×175×15</div>
+            </div>
+            <div class="p-2 rounded border border-[var(--border)] bg-[var(--background)]">
+              <div class="text-[var(--muted-foreground)]">Gempa Aktual SE</div>
+              <div class="font-mono font-semibold">SDS=1.13, SD1=1.23</div>
+            </div>
+            <div class="p-2 rounded border border-[var(--border)] bg-[var(--background)]">
+              <div class="text-[var(--muted-foreground)]">D/C Pile Ø500</div>
+              <div class="font-mono font-semibold text-[var(--success)]">0.43 / 0.81</div>
+            </div>
+            <div class="p-2 rounded border border-[var(--border)] bg-[var(--background)]">
+              <div class="text-[var(--muted-foreground)]">Vol. Beton Optimal</div>
+              <div class="font-mono font-semibold text-[var(--success)]">24.65 m³ (fc' 30)</div>
+            </div>
+            <div class="p-2 rounded border border-[var(--border)] bg-[var(--background)]">
+              <div class="text-[var(--muted-foreground)]">Metode Bor</div>
+              <div class="font-mono font-semibold">Tripod / Mini Rig</div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </aside>
+  </div>
+
+<script>
+// ============================================================================
+// 1. EXACT OPENSEESPY DATA FOR SITE PANDAN — OPTIMAL 6×Ø500 (-11.5m)
+// ============================================================================
+const DATA = {"meta":{"site":"Site Pandan (234581003), Kec. Siempat Nempu Hulu, Kab. Dairi","n_nodes":207,"n_members":543,"T1_s":1.43,"T1_ssi_s":1.482,"T3_s":0.451,"max_dc":0.963,"u_wind0_m":0.839,"u_wind60_m":0.764,"u_wind180_m":0.749,"u_seis0_m":0.65},"key_zs":[0.0,5.0,10.0,15.0,20.0,24.0,28.0,32.0,36.0,40.0,44.0,48.0,51.0,54.0,57.0,59.5,62.0,64.5,67.0,69.5,72.0],"profiles":{"wind0":[[0.0,0.0],[0.0041,-0.0],[0.0143,0.0],[0.0312,-0.0],[0.0548,-0.0],[0.0789,-0.0],[0.1081,-0.0],[0.1429,-0.0],[0.184,-0.0],[0.2301,-0.0],[0.2819,-0.0],[0.3392,-0.0],[0.3865,-0.0],[0.4382,-0.0],[0.4945,-0.0],[0.5454,-0.0],[0.6002,-0.0],[0.6577,-0.0],[0.7172,-0.0],[0.7778,-0.0],[0.8389,-0.0]],"wind60":[[0.0,0.0],[0.0018,0.0031],[0.0063,0.011],[0.0139,0.024],[0.0244,0.0423],[0.0352,0.061],[0.0484,0.0838],[0.064,0.1109],[0.0825,0.1429],[0.1034,0.179],[0.1268,0.2196],[0.1528,0.2647],[0.1743,0.3019],[0.1978,0.3427],[0.2235,0.3872],[0.2468,0.4276],[0.272,0.4711],[0.2984,0.5169],[0.3258,0.5643],[0.3538,0.6128],[0.382,0.6616]],"wind180":[[0.0,0.0],[-0.0035,0.0],[-0.0125,-0.0],[-0.0274,0.0],[-0.0482,0.0],[-0.0695,0.0],[-0.0953,0.0],[-0.1262,0.0],[-0.1626,0.0],[-0.2035,0.0],[-0.2496,0.0],[-0.3007,0.0],[-0.3429,0.0],[-0.389,0.0],[-0.4394,0.0],[-0.485,0.0],[-0.5343,0.0],[-0.5859,0.0],[-0.6394,0.0],[-0.6941,0.0],[-0.7491,0.0]],"seis0":[[0.0,0.0],[0.0023,-0.0],[0.0088,0.0],[0.0198,-0.0],[0.0358,-0.0],[0.0526,-0.0],[0.0733,-0.0],[0.0985,-0.0],[0.1285,-0.0],[0.1629,-0.0],[0.2021,-0.0],[0.246,-0.0],[0.2828,-0.0],[0.3234,-0.0],[0.3682,-0.0],[0.4091,-0.0],[0.4536,-0.0],[0.5006,-0.0],[0.5494,-0.0],[0.5994,-0.0],[0.6498,-0.0]],"mode1":[[0.0,0.0],[-0.0,0.003],[-0.0,0.0119],[-0.0001,0.0273],[-0.0002,0.0499],[-0.0003,0.0738],[-0.0004,0.1036],[-0.0006,0.1401],[-0.0008,0.1842],[-0.001,0.2351],[-0.0012,0.2937],[-0.0015,0.3602],[-0.0017,0.4164],[-0.002,0.4791],[-0.0023,0.549],[-0.0026,0.6134],[-0.0028,0.6842],[-0.0032,0.7594],[-0.0035,0.838],[-0.0038,0.9186],[-0.0042,1.0]],"mode2":[[0.0,0.0],[-0.003,-0.0],[-0.0119,-0.0],[-0.0273,-0.0001],[-0.0499,-0.0002],[-0.0738,-0.0003],[-0.1036,-0.0004],[-0.1401,-0.0006],[-0.1842,-0.0008],[-0.2351,-0.001],[-0.2937,-0.0012],[-0.3602,-0.0015],[-0.4164,-0.0017],[-0.4791,-0.002],[-0.549,-0.0023],[-0.6134,-0.0026],[-0.6842,-0.0028],[-0.7594,-0.0032],[-0.838,-0.0035],[-0.9186,-0.0038],[-1.0,-0.0042]],"mode3":[[0.0,0.0],[-0.0,0.0154],[-0.0,0.049],[-0.0001,0.1009],[-0.0001,0.1673],[-0.0002,0.2281],[-0.0002,0.2935],[-0.0003,0.3595],[-0.0003,0.4245],[-0.0004,0.474],[-0.0004,0.5047],[-0.0004,0.506],[-0.0004,0.4794],[-0.0003,0.4189],[-0.0002,0.3157],[-0.0001,0.1864],[-0.0,0.0089],[0.0002,-0.2082],[0.0004,-0.4563],[0.0006,-0.724],[0.0008,-1.0]]},"panel_dc":{"20_LEG":[0.915,-843.0,"EA175x175x15"],"20_HOR":[0.925,-24.1,"EA65x65x6"],"20_XBR":[0.645,-37.8,"EA70x70x7"],"20_RED":[0.096,-2.1,"EA50x50x5"],"20_PBR":[0.0,-0.0,"EA65x65x6"],"19_LEG":[0.872,-783.2,"EA175x175x15"],"19_HOR":[0.676,-20.4,"EA65x65x6"],"19_XBR":[0.53,-32.7,"EA70x70x7"],"19_RED":[0.088,-2.2,"EA50x50x5"],"19_PBR":[0.0,-0.0,"EA65x65x6"],"18_LEG":[0.95,-715.7,"EA150x150x15"],"18_HOR":[0.773,-21.2,"EA60x60x6"],"18_XBR":[0.708,-33.3,"EA65x65x6"],"18_RED":[0.067,-1.9,"EA50x50x5"],"18_PBR":[0.0,-0.0,"EA60x60x6"],"17_LEG":[0.87,-649.3,"EA150x150x15"],"17_HOR":[0.614,-20.0,"EA60x60x6"],"17_XBR":[0.66,-32.8,"EA65x65x6"],"17_RED":[0.057,-1.9,"EA50x50x5"],"17_PBR":[0.0,0.0,"EA60x60x6"],"16_LEG":[0.963,-593.0,"EA150x150x12"],"16_HOR":[0.48,-18.0,"EA60x60x6"],"16_XBR":[0.566,-28.5,"EA60x60x6"],"16_RED":[0.055,-2.2,"EA50x50x5"],"16_PBR":[0.0,0.0,"EA50x50x5"],"15_LEG":[0.887,-541.1,"EA150x150x12"],"15_HOR":[0.861,-18.3,"EA50x50x5"],"15_XBR":[0.509,-27.0,"EA60x60x6"],"15_RED":[0.104,-2.0,"EA40x40x4"],"15_PBR":[0.0,0.0,"EA50x50x5"],"14_LEG":[0.938,-486.1,"EA130x130x12"],"14_HOR":[0.659,-16.6,"EA50x50x5"],"14_XBR":[0.497,-27.7,"EA60x60x6"],"14_RED":[0.072,-1.6,"EA40x40x4"],"14_PBR":[0.0,0.0,"EA50x50x5"],"13_LEG":[0.836,-438.2,"EA130x130x12"],"13_HOR":[0.543,-16.5,"EA50x50x5"],"13_XBR":[0.76,-24.2,"EA50x50x5"],"13_RED":[0.05,-1.3,"EA40x40x4"],"13_PBR":[0.0,-0.0,"EA50x50x5"],"12_LEG":[0.83,-380.8,"EA130x130x12"],"12_HOR":[0.515,-19.2,"EA50x50x5"],"12_XBR":[0.657,-27.2,"EA65x65x6"],"12_PBR":[0.0,0.0,"EA50x50x5"],"11_LEG":[0.825,-326.5,"EA120x120x12"],"11_HOR":[0.381,-17.6,"EA50x50x5"],"11_XBR":[0.63,-27.5,"EA65x65x6"],"11_PBR":[0.0,-0.0,"EA50x50x5"],"10_LEG":[0.687,-276.0,"EA120x120x12"],"10_HOR":[0.301,-15.8,"EA50x50x5"],"10_XBR":[0.549,-25.1,"EA65x65x6"],"10_PBR":[0.0,0.0,"EA50x50x5"],"9_LEG":[0.817,-241.7,"EA100x100x10"],"9_HOR":[0.245,-13.8,"EA50x50x5"],"9_XBR":[0.668,-18.8,"EA50x50x5"],"9_PBR":[0.0,0.0,"EA40x40x4"],"8_LEG":[0.7,-208.1,"EA100x100x10"],"8_HOR":[0.224,-13.4,"EA50x50x5"],"8_XBR":[0.622,-18.4,"EA50x50x5"],"7_LEG":[0.77,-171.3,"EA90x90x9"],"7_HOR":[0.223,-14.1,"EA50x50x5"],"7_XBR":[0.661,-20.5,"EA50x50x5"],"7_PBR":[0.0,-0.0,"EA40x40x4"],"6_LEG":[0.754,-138.8,"EA80x80x8"],"6_HOR":[0.164,-10.9,"EA50x50x5"],"6_XBR":[0.513,-20.1,"EA50x50x5"],"5_LEG":[0.568,-102.9,"EA80x80x8"],"5_HOR":[0.134,-9.0,"EA50x50x5"],"5_XBR":[0.499,-20.4,"EA50x50x5"],"4_LEG":[0.506,-65.0,"EA70x70x7"],"4_HOR":[0.101,-6.7,"EA50x50x5"],"4_XBR":[0.37,-15.2,"EA50x50x5"],"4_PBR":[0.0,-0.0,"EA40x40x4"],"3_LEG":[0.314,-40.1,"EA70x70x7"],"3_HOR":[0.058,-3.8,"EA50x50x5"],"3_XBR":[0.271,-11.1,"EA50x50x5"],"3_PBR":[0.0,-0.0,"EA40x40x4"],"2_LEG":[0.235,-19.0,"EA60x60x6"],"2_HOR":[0.023,2.2,"EA50x50x5"],"2_XBR":[0.202,-8.3,"EA50x50x5"],"2_PBR":[0.0,-0.0,"EA40x40x4"],"1_LEG":[0.068,-5.6,"EA60x60x6"],"1_HOR":[0.006,0.6,"EA50x50x5"],"1_XBR":[0.103,-4.2,"EA50x50x5"],"1_PBR":[0.0,0.0,"EA40x40x4"]},"antennas":[{"name":"RF-1","z":71.5,"az":30.0,"type":"RF","h":2.65,"x":1.04,"y":0.6},{"name":"RF-2","z":71.5,"az":135.0,"type":"RF","h":2.65,"x":-0.849,"y":0.849},{"name":"RF-3","z":71.5,"az":270.0,"type":"RF","h":2.65,"x":-0.0,"y":-1.201},{"name":"RF-4","z":61.5,"az":30.0,"type":"RF","h":2.0,"x":1.04,"y":0.6},{"name":"RF-5","z":61.5,"az":135.0,"type":"RF","h":2.0,"x":-0.849,"y":0.849},{"name":"RF-6","z":61.5,"az":270.0,"type":"RF","h":2.0,"x":-0.0,"y":-1.201},{"name":"RF-7","z":45.5,"az":30.0,"type":"RF","h":2.65,"x":1.566,"y":0.904},{"name":"RF-8","z":45.5,"az":135.0,"type":"RF","h":2.65,"x":-1.279,"y":1.279},{"name":"RF-9","z":45.5,"az":270.0,"type":"RF","h":2.65,"x":-0.0,"y":-1.809},{"name":"RRU-1","z":71.5,"az":30.0,"type":"RRU","h":0.4,"x":0.867,"y":0.5},{"name":"RRU-2","z":71.5,"az":135.0,"type":"RRU","h":0.4,"x":-0.707,"y":0.707},{"name":"RRU-3","z":71.5,"az":270.0,"type":"RRU","h":0.4,"x":-0.0,"y":-1.001},{"name":"RRU-4","z":71.0,"az":30.0,"type":"RRU","h":0.4,"x":0.867,"y":0.5},{"name":"RRU-5","z":71.0,"az":135.0,"type":"RRU","h":0.4,"x":-0.707,"y":0.707},{"name":"RRU-6","z":71.0,"az":270.0,"type":"RRU","h":0.4,"x":-0.0,"y":-1.001},{"name":"RRU-7","z":70.5,"az":30.0,"type":"RRU","h":0.4,"x":0.867,"y":0.5},{"name":"RRU-8","z":70.5,"az":135.0,"type":"RRU","h":0.4,"x":-0.707,"y":0.707},{"name":"RRU-9","z":70.5,"az":270.0,"type":"RRU","h":0.4,"x":-0.0,"y":-1.001},{"name":"RRU-10","z":61.5,"az":30.0,"type":"RRU","h":0.4,"x":0.867,"y":0.5},{"name":"RRU-11","z":61.5,"az":135.0,"type":"RRU","h":0.4,"x":-0.707,"y":0.707},{"name":"RRU-12","z":61.5,"az":270.0,"type":"RRU","h":0.4,"x":-0.0,"y":-1.001},{"name":"RRU-13","z":61.0,"az":30.0,"type":"RRU","h":0.4,"x":0.867,"y":0.5},{"name":"RRU-14","z":61.0,"az":135.0,"type":"RRU","h":0.4,"x":-0.707,"y":0.707},{"name":"RRU-15","z":61.0,"az":270.0,"type":"RRU","h":0.4,"x":-0.0,"y":-1.001},{"name":"RRU-16","z":60.5,"az":30.0,"type":"RRU","h":0.4,"x":0.867,"y":0.5},{"name":"RRU-17","z":60.5,"az":135.0,"type":"RRU","h":0.4,"x":-0.707,"y":0.707},{"name":"RRU-18","z":60.5,"az":270.0,"type":"RRU","h":0.4,"x":-0.0,"y":-1.001},{"name":"RRU-19","z":45.5,"az":30.0,"type":"RRU","h":0.4,"x":1.393,"y":0.804},{"name":"RRU-20","z":45.5,"az":135.0,"type":"RRU","h":0.4,"x":-1.138,"y":1.138},{"name":"RRU-21","z":45.5,"az":270.0,"type":"RRU","h":0.4,"x":-0.0,"y":-1.609},{"name":"RRU-22","z":45.0,"az":30.0,"type":"RRU","h":0.4,"x":1.412,"y":0.815},{"name":"RRU-23","z":45.0,"az":135.0,"type":"RRU","h":0.4,"x":-1.153,"y":1.153},{"name":"RRU-24","z":45.0,"az":270.0,"type":"RRU","h":0.4,"x":-0.0,"y":-1.63},{"name":"RRU-25","z":44.5,"az":30.0,"type":"RRU","h":0.4,"x":1.431,"y":0.826},{"name":"RRU-26","z":44.5,"az":135.0,"type":"RRU","h":0.4,"x":-1.168,"y":1.168},{"name":"RRU-27","z":44.5,"az":270.0,"type":"RRU","h":0.4,"x":-0.0,"y":-1.652},{"name":"MW-1","z":69.0,"az":0.0,"type":"MW","h":0.6,"x":1.001,"y":0.0},{"name":"MW-2","z":63.0,"az":0.0,"type":"MW","h":0.6,"x":1.001,"y":0.0},{"name":"MW-3","z":47.0,"az":0.0,"type":"MW","h":0.6,"x":1.544,"y":0.0}],"foundation":{"z_gl":-0.7,"z_cap_top":-1.35,"z_cap_bot":-2.2,"z_pile_tip_new":-12.2,"legs":[{"leg":1,"x":3.335,"y":0.0,"ang":0.0},{"leg":2,"x":-1.668,"y":2.889,"ang":2.0944},{"leg":3,"x":-1.668,"y":-2.889,"ang":-2.0944}],"piles_new":[{"leg":1,"pile":1,"x":3.335,"y":-0.75,"P_kN":518.4,"V_kN":9.2,"M_kNm":17.8,"u_mm":1.53},{"leg":1,"pile":2,"x":3.335,"y":0.75,"P_kN":518.4,"V_kN":9.2,"M_kNm":17.8,"u_mm":1.53},{"leg":2,"pile":1,"x":-1.018,"y":3.264,"P_kN":-81.9,"V_kN":24.2,"M_kNm":23.2,"u_mm":1.7},{"leg":2,"pile":2,"x":-2.317,"y":2.513,"P_kN":-162.0,"V_kN":24.5,"M_kNm":23.5,"u_mm":1.71},{"leg":3,"pile":1,"x":-2.317,"y":-2.513,"P_kN":-162.0,"V_kN":24.5,"M_kNm":23.5,"u_mm":1.71},{"leg":3,"pile":2,"x":-1.018,"y":-3.264,"P_kN":-81.9,"V_kN":24.2,"M_kNm":23.2,"u_mm":1.7}],"piles_new_180":[{"leg":1,"pile":1,"x":3.335,"y":-0.75,"P_kN":-305.0,"V_kN":8.4,"M_kNm":15.2,"u_mm":1.34},{"leg":1,"pile":2,"x":3.335,"y":0.75,"P_kN":-305.0,"V_kN":8.4,"M_kNm":15.2,"u_mm":1.34},{"leg":2,"pile":1,"x":-1.018,"y":3.264,"P_kN":215.1,"V_kN":21.4,"M_kNm":22.3,"u_mm":1.48},{"leg":2,"pile":2,"x":-2.317,"y":2.513,"P_kN":295.8,"V_kN":21.8,"M_kNm":23.0,"u_mm":1.49},{"leg":3,"pile":1,"x":-2.317,"y":-2.513,"P_kN":295.8,"V_kN":21.8,"M_kNm":23.0,"u_mm":1.49},{"leg":3,"pile":2,"x":-1.018,"y":-3.264,"P_kN":215.1,"V_kN":21.4,"M_kNm":22.3,"u_mm":1.48}],"soil":[{"name":"Lapisan 1: Humus & Lempung Sangat Lunak (S1/S2)","z_top":-0.7,"z_bot":-2.3,"qc":"3–7 kg/cm²","color":"#f59e0b"},{"name":"Lapisan 2: Lempung Coklat Lunak–Sedang","z_top":-2.3,"z_bot":-7.7,"qc":"10–27 kg/cm²","color":"#d97706"},{"name":"Lapisan 3: Lapisan Transisi Kaku","z_top":-7.7,"z_bot":-9.1,"qc":"25–150 kg/cm²","color":"#78716c"},{"name":"Lapisan 4: Tanah Keras / Refusal Bearing","z_top":-9.1,"z_bot":-13.2,"qc":"200–225 kg/cm²","color":"#44403c"}]}};
+
+const PANELS = [
+  [1,2.5,"X",1],[2,2.5,"X",1],[3,2.5,"X",1],[4,2.5,"X",1],[5,2.5,"X",0],[6,2.5,"X",0],
+  [7,3.0,"X",1],[8,3.0,"X",0],[9,3.0,"X",1],[10,4.0,"X",1],[11,4.0,"X",1],[12,4.0,"X",1],
+  [13,4.0,"XH3A",1],[14,4.0,"XH3A",1],[15,4.0,"XH3A",1],[16,4.0,"XH3A",1],
+  [17,5.0,"XH3A",1],[18,5.0,"XH3A",1],[19,5.0,"XH3A",1],[20,5.0,"XH3A",1]
+];
+
+function towerWidth(z) { return z >= 59.5 ? 1.300 : 5.777 - (5.777 - 1.300) * (z / 59.5); }
+function triCorners(w) { const R = w / Math.sqrt(3); return [[R, 0], [-0.5*R, 0.5*w], [-0.5*R, -0.5*w]]; }
+
+// ============================================================================
+// 2. REBUILD EXACT 207-NODE, 543-ELEMENT 3-LEGGED TRIANGULAR OPENSEESPY MESH
+// ============================================================================
+function buildMesh() {
+  const nodes = [], nodeMap = new Map();
+  function getNode(x, y, z) {
+    const k = `${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`;
+    if (!nodeMap.has(k)) { nodeMap.set(k, nodes.length); nodes.push([x, y, z]); }
+    return nodeMap.get(k);
+  }
+  const members = [];
+  function addM(ni, nj, type, pnl) {
+    const a = nodes[ni], b = nodes[nj];
+    const L = Math.hypot(b[0]-a[0], b[1]-a[1], b[2]-a[2]);
+    if (L < 1e-4) return;
+    const info = DATA.panel_dc[`${pnl}_${type}`] || [0.05, 0.0, "EA50x50x5"];
+    members.push({ id: members.length + 1, ni, nj, type, pnl, dc: info[0], N: info[1], sec: info[2], L: +L.toFixed(2) });
+  }
+  let zTop = 72.0;
+  const pInfo = PANELS.map(([pnl, ht, ftype, hasPb2]) => {
+    const zBot = +(zTop - ht).toFixed(4);
+    const o = { pnl, zBot, zTop, ftype, hasPb2 };
+    zTop = zBot;
+    return o;
+  }).reverse();
+
+  const faces = [[0,1],[1,2],[2,0]];
+  for (const pi of pInfo) {
+    const { pnl, zBot, zTop, ftype, hasPb2 } = pi;
+    const wb = towerWidth(zBot), wt = towerWidth(zTop), zm = 0.5*(zBot+zTop), wm = towerWidth(zm);
+    const cb = triCorners(wb).map(([x,y]) => getNode(x,y,zBot));
+    const ct = triCorners(wt).map(([x,y]) => getNode(x,y,zTop));
+    let cm = null;
+    if (ftype === "XH3A") {
+      cm = triCorners(wm).map(([x,y]) => getNode(x,y,zm));
+      for (let c=0; c<3; c++) { addM(cb[c], cm[c], "LEG", pnl); addM(cm[c], ct[c], "LEG", pnl); }
+    } else {
+      for (let c=0; c<3; c++) addM(cb[c], ct[c], "LEG", pnl);
+    }
+    for (const [c1, c2] of faces) {
+      const p1b = nodes[cb[c1]], p2b = nodes[cb[c2]], p1t = nodes[ct[c1]], p2t = nodes[ct[c2]];
+      const ntMid = getNode(0.5*(p1t[0]+p2t[0]), 0.5*(p1t[1]+p2t[1]), zTop);
+      addM(ct[c1], ntMid, "HOR", pnl); addM(ntMid, ct[c2], "HOR", pnl);
+      const nc = getNode(0.25*(p1b[0]+p2b[0]+p1t[0]+p2t[0]), 0.25*(p1b[1]+p2b[1]+p1t[1]+p2t[1]), zm);
+      addM(cb[c1], nc, "XBR", pnl); addM(nc, ct[c2], "XBR", pnl);
+      addM(cb[c2], nc, "XBR", pnl); addM(nc, ct[c1], "XBR", pnl);
+      if (ftype === "XH3A") {
+        addM(cm[c1], nc, "RED", pnl); addM(nc, cm[c2], "RED", pnl);
+      }
+    }
+    if (hasPb2) {
+      const tm = faces.map(([c1,c2]) => getNode(0.5*(nodes[ct[c1]][0]+nodes[ct[c2]][0]), 0.5*(nodes[ct[c1]][1]+nodes[ct[c2]][1]), zTop));
+      for (let i=0; i<3; i++) addM(tm[i], tm[(i+1)%3], "PBR", pnl);
+    }
+  }
+  return { nodes, members };
+}
+
+const MESH = buildMesh();
+
+function getActiveOptimalPiles() {
+  const f = DATA.foundation;
+  return (state.caseKey === "wind180" || state.caseKey === "wind60") ? f.piles_new_180 : f.piles_new;
+}
+
+function interpDisp(caseKey, z) {
+  if (caseKey === "none" || z <= 0) return [0, 0, 0];
+  const prof = DATA.profiles[caseKey], zs = DATA.key_zs;
+  if (!prof) return [0, 0, 0];
+  if (z >= zs[zs.length - 1]) return [prof[prof.length - 1][0], prof[prof.length - 1][1], 0];
+  let i = 0;
+  while (i < zs.length - 2 && zs[i + 1] < z) i++;
+  const t = (z - zs[i]) / (zs[i + 1] - zs[i]);
+  return [prof[i][0] + t*(prof[i+1][0] - prof[i][0]), prof[i][1] + t*(prof[i+1][1] - prof[i][1]), 0];
+}
+
+const TYPE_COLORS = { LEG: "#2563eb", XBR: "#10b981", HOR: "#f59e0b", PBR: "#8b5cf6", RED: "#64748b" };
+function dcColor(dc) {
+  if (dc >= 0.90) return "#ef4444";
+  if (dc >= 0.80) return "#f97316";
+  if (dc >= 0.65) return "#eab308";
+  if (dc >= 0.45) return "#22c55e";
+  if (dc >= 0.20) return "#06b6d4";
+  return "#64748b";
+}
+
+function getThemeColors() {
+  const cs = getComputedStyle(document.documentElement);
+  const bgv = cs.getPropertyValue("--background").trim().toLowerCase();
+  const isLight = !document.documentElement.classList.contains("dark");
+  return {
+    isLight,
+    bg: cs.getPropertyValue("--background").trim() || (isLight ? "#f8fafc" : "#0b1120"),
+    fg: cs.getPropertyValue("--foreground").trim() || (isLight ? "#0f172a" : "#e2e8f0"),
+    muted: cs.getPropertyValue("--muted-foreground").trim() || (isLight ? "#475569" : "#94a3b8"),
+    grid: isLight ? "rgba(15, 23, 42, 0.10)" : "rgba(148, 163, 184, 0.14)",
+    ghost: isLight ? "rgba(100, 116, 139, 0.20)" : "rgba(148, 163, 184, 0.18)",
+    concrete: isLight ? "#94a3b8" : "#64748b",
+    concreteEdge: isLight ? "#334155" : "#cbd5e1",
+  };
+}
+
+// ============================================================================
+// 3. 3D PERSPECTIVE RENDERER
+// ============================================================================
+const canvas = document.getElementById("viewport");
+const ctx = canvas.getContext("2d");
+
+const state = {
+  az: 0.62, el: 0.18, dist: 118, tx: 0, ty: 0, tz: 29,
+  colorMode: "dc", caseKey: "wind0",
+  scale: 8, animating: true, phase: 0,
+  showGhost: true, showAnt: true, showFnd: true, showSoil: true, showSprings: true, showLabels: true,
+  hovered: null, selected: null,
+};
+
+const CAM_PRESETS = {
+  ssi:   { az: 0.62, el: 0.18, dist: 118, tx: 0, ty: 0, tz: 29 },
+  tower: { az: 0.55, el: 0.14, dist: 98,  tx: 0, ty: 0, tz: 36 },
+  top:   { az: 0.65, el: 0.20, dist: 32,  tx: 0, ty: 0, tz: 62 },
+  fnd:   { az: 0.65, el: 0.28, dist: 26,  tx: 0, ty: 0, tz: -5.0 },
+  front: { az: 1.57, el: 0.02, dist: 112, tx: 0, ty: 0, tz: 31 },
+  plan:  { az: 0.0,  el: 1.50, dist: 34,  tx: 0, ty: 0, tz: 0 },
+};
+
+let camTarget = null;
+function setCamera(key) {
+  const p = CAM_PRESETS[key]; if (!p) return;
+  camTarget = { ...p };
+  document.querySelectorAll(".cam-btn").forEach(b => {
+    const active = b.dataset.cam === key;
+    b.className = active
+      ? "cam-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium"
+      : "cam-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)]";
+  });
+}
+
+function getCamBasis() {
+  const ca = Math.cos(state.az), sa = Math.sin(state.az);
+  const ce = Math.cos(state.el), se = Math.sin(state.el);
+  const ex = state.tx + state.dist * ce * ca, ey = state.ty + state.dist * ce * sa, ez = state.tz + state.dist * se;
+  const fx = -ce * ca, fy = -ce * sa, fz = -se;
+  let rx = fy, ry = -fx; const rl = Math.hypot(rx, ry) || 1; rx /= rl; ry /= rl;
+  const ux = ry * fz, uy = -rx * fz, uz = rx * fy - ry * fx;
+  return { ex, ey, ez, fx, fy, fz, rx, ry, rz: 0, ux, uy, uz };
+}
+
+function project(x, y, z, cam, w, h) {
+  const dx = x - cam.ex, dy = y - cam.ey, dz = z - cam.ez;
+  const depth = dx * cam.fx + dy * cam.fy + dz * cam.fz;
+  if (depth < 0.4) return null;
+  const px = dx * cam.rx + dy * cam.ry + dz * cam.rz;
+  const py = dx * cam.ux + dy * cam.uy + dz * cam.uz;
+  const fov = Math.min(w, h) * 1.15;
+  return { sx: w * 0.5 + (px / depth) * fov, sy: h * 0.5 - (py / depth) * fov, depth };
+}
+
+function pushBox(dl, cx, cy, cz, lx, ly, lz, rotZ, fill, stroke, alpha=0.88, meta=null) {
+  const hx = lx/2, hy = ly/2, hz = lz/2, c = Math.cos(rotZ), s = Math.sin(rotZ);
+  const pts = [[-hx,-hy,-hz],[hx,-hy,-hz],[hx,hy,-hz],[-hx,hy,-hz],[-hx,-hy,hz],[hx,-hy,hz],[hx,hy,hz],[-hx,hy,hz]]
+    .map(([u,v,w]) => [cx + u*c - v*s, cy + u*s + v*c, cz + w]);
+  for (const f of [[0,1,2,3],[4,5,6,7],[0,1,5,4],[2,3,7,6],[1,2,6,5],[3,0,4,7]]) {
+    dl.push({ kind: "poly", pts: f.map(i => pts[i]), fill, stroke, alpha, meta });
+  }
+}
+
+function pushCyl(dl, cx, cy, zTop, zBot, r, fill, stroke, meta=null) {
+  const segs = 10, tR = [], bR = [];
+  for (let i=0; i<segs; i++) {
+    const a = (i/segs)*Math.PI*2;
+    tR.push([cx + r*Math.cos(a), cy + r*Math.sin(a), zTop]);
+    bR.push([cx + r*Math.cos(a), cy + r*Math.sin(a), zBot]);
+  }
+  for (let i=0; i<segs; i++) {
+    const j = (i+1)%segs;
+    dl.push({ kind: "poly", pts: [tR[i], tR[j], bR[j], bR[i]], fill, stroke, alpha: 0.92, meta });
+  }
+  dl.push({ kind: "poly", pts: tR, fill, stroke, alpha: 0.95, meta });
+}
+
+let hitItems = [];
+
+function render() {
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+  }
+  const W = rect.width, H = rect.height;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  if (camTarget) {
+    let done = true;
+    for (const k of ["az","el","dist","tx","ty","tz"]) {
+      const d = camTarget[k] - state[k];
+      if (Math.abs(d) > 0.002) { state[k] += d * 0.16; done = false; } else state[k] = camTarget[k];
+    }
+    if (done) camTarget = null;
+  }
+
+  const th = getThemeColors();
+  ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W, H);
+
+  const cam = getCamBasis(), dl = [];
+  hitItems = [];
+
+  const isModal = state.caseKey.startsWith("mode");
+  let dyn = 1.0;
+  if (state.caseKey === "none") dyn = 0.0;
+  else if (isModal) dyn = state.animating ? Math.sin(state.phase) : 1.0;
+  else dyn = state.animating ? (0.65 + 0.35 * Math.sin(state.phase)) : 1.0;
+  const effScale = state.scale * dyn * (isModal ? 0.55 : 1.0);
+
+  const f = DATA.foundation;
+  const zGL = f.z_gl;
+
+  // 1. Ground grid 10m x 10m fenced site
+  if (state.showLabels) {
+    for (let g = -5; g <= 5; g += 1) {
+      const edge = Math.abs(g) === 5;
+      dl.push({ kind: "line", a: [g, -5, zGL], b: [g, 5, zGL], color: edge ? "#16a34a" : th.grid, lw: edge ? 1.5 : 0.8 });
+      dl.push({ kind: "line", a: [-5, g, zGL], b: [5, g, zGL], color: edge ? "#16a34a" : th.grid, lw: edge ? 1.5 : 0.8 });
+    }
+  }
+
+  // 2. Soil strata box
+  if (state.showSoil) {
+    const hs = 5.4;
+    for (const sl of f.soil) {
+      const c1=[-hs,-hs], c2=[hs,-hs], c3=[hs,hs], c4=[-hs,hs];
+      for (const [p,q] of [[c1,c2],[c2,c3],[c3,c4],[c4,c1]]) {
+        dl.push({ kind: "poly", pts: [[p[0],p[1],sl.z_top],[q[0],q[1],sl.z_top],[q[0],q[1],sl.z_bot],[p[0],p[1],sl.z_bot]],
+                  fill: sl.color, stroke: sl.color, alpha: th.isLight ? 0.14 : 0.17 });
+      }
+      if (state.showLabels) {
+        dl.push({ kind: "label", pt: [hs + 0.5, -hs, 0.5*(sl.z_top + sl.z_bot)], text: `${sl.name.split(":")[0]} (qc ${sl.qc})`, color: sl.color });
+      }
+    }
+  }
+
+  // 3. Optimal Foundation: 6× Bored Pile Ø500 (-11.5m) + Pile Caps + Pedestals + Tie Beams (SSI)
+  if (state.showFnd) {
+    const zCapMid = 0.5 * (f.z_cap_top + f.z_cap_bot);
+    // 3 Tie beams 0.40 × 0.55 m (triangle)
+    for (let i = 0; i < 3; i++) {
+      const l1 = f.legs[i], l2 = f.legs[(i + 1) % 3];
+      pushBox(dl, 0.5*(l1.x+l2.x), 0.5*(l1.y+l2.y), zCapMid, Math.hypot(l2.x-l1.x, l2.y-l1.y), 0.40, 0.55,
+              Math.atan2(l2.y-l1.y, l2.x-l1.x), th.concrete, th.concreteEdge, 0.86);
+    }
+    // 3 Pedestals (0.65×0.65×1.35 m) + 3 Tangential Pile Caps (1.20 radial × 2.40 tangential × 0.85 thick)
+    for (const lg of f.legs) {
+      pushBox(dl, lg.x, lg.y, 0.5*(0.0 + f.z_cap_top), 0.65, 0.65, Math.abs(f.z_cap_top), 0, th.concrete, th.concreteEdge, 0.93);
+      pushBox(dl, lg.x, lg.y, zCapMid, 1.20, 2.40, 0.85, lg.ang, "#64748b", th.concreteEdge, 0.88);
+    }
+    // 6 Optimal Bored Piles Ø500 (r = 0.25 m, s = 1.50 m = 3D) down to -11.50 m below GL (z = -12.20 m)
+    const activePiles = getActiveOptimalPiles();
+    for (const pl of activePiles) {
+      const isComp = pl.P_kN >= 0;
+      const isSel = state.selected && state.selected.kind === "pile" && state.selected.leg === pl.leg && state.selected.pile === pl.pile;
+      const fill = isSel ? "#facc15" : (isComp ? "#0284c7" : "#e11d48");
+      const stroke = isSel ? "#854d0e" : (isComp ? "#0369a1" : "#9f1239");
+      pushCyl(dl, pl.x, pl.y, f.z_cap_bot, f.z_pile_tip_new, 0.25, fill, stroke, { kind: "pile", ...pl });
+      if (state.showSprings) {
+        for (let zs = f.z_cap_bot - 1.0; zs >= f.z_pile_tip_new; zs -= 1.5) {
+          dl.push({ kind: "line", a: [pl.x-0.48, pl.y, zs], b: [pl.x+0.48, pl.y, zs], color: "#f59e0b", lw: 1.0 });
+          dl.push({ kind: "line", a: [pl.x, pl.y-0.48, zs], b: [pl.x, pl.y+0.48, zs], color: "#f59e0b", lw: 1.0 });
+        }
+      }
+    }
+  }
+
+  // 4. Deformed Tower Nodes
+  const defNodes = MESH.nodes.map(([x, y, z]) => {
+    if (effScale === 0) return [x, y, z];
+    const [ux, uy, uz] = interpDisp(state.caseKey, z);
+    return [x + ux * effScale, y + uy * effScale, z + uz * effScale];
+  });
+
+  if (state.showGhost && effScale !== 0) {
+    for (const m of MESH.members) {
+      if (m.type === "LEG" || m.type === "HOR") {
+        dl.push({ kind: "line", a: MESH.nodes[m.ni], b: MESH.nodes[m.nj], color: th.ghost, lw: 0.9 });
+      }
+    }
+  }
+
+  // 5. All 543 Tower Steel Members
+  for (const m of MESH.members) {
+    const isSel = state.selected && state.selected.kind === "member" && state.selected.id === m.id;
+    const isHov = state.hovered && state.hovered.kind === "member" && state.hovered.id === m.id;
+    let color = state.colorMode === "dc" ? dcColor(m.dc) : TYPE_COLORS[m.type];
+    let lw = m.type === "LEG" ? 2.8 : (m.type === "XBR" ? 1.5 : 1.1);
+    if (isSel || isHov) { color = "#facc15"; lw += 2.2; }
+    dl.push({ kind: "member", a: defNodes[m.ni], b: defNodes[m.nj], color, lw, meta: { kind: "member", ...m } });
+  }
+
+  // 6. All 39 Antennas & RRUs
+  if (state.showAnt) {
+    for (const a of DATA.antennas) {
+      const [ux, uy] = interpDisp(state.caseKey, a.z);
+      const ax = a.x + ux * effScale, ay = a.y + uy * effScale, az = a.z, rad = a.az * Math.PI / 180;
+      if (a.type === "RF") {
+        pushBox(dl, ax, ay, az, 0.17, 0.35, a.h, rad, "#f8fafc", "#334155", 0.95);
+      } else if (a.type === "RRU") {
+        pushBox(dl, ax, ay, az, 0.15, 0.30, 0.40, rad, "#cbd5e1", "#475569", 0.92);
+      } else {
+        const r = 0.30, pts = [], nx = Math.cos(rad), ny = Math.sin(rad), tx = -ny, ty = nx;
+        for (let i=0; i<8; i++) { const ag = (i/8)*Math.PI*2; pts.push([ax+tx*r*Math.cos(ag), ay+ty*r*Math.cos(ag), az+r*Math.sin(ag)]); }
+        dl.push({ kind: "poly", pts, fill: "#e2e8f0", stroke: "#334155", alpha: 0.96 });
+      }
+    }
+  }
+
+  // 7. Elevation Ruler & Wind/Seismic Force Arrow
+  if (state.showLabels) {
+    const rx = -5.6, ry = -5.6;
+    dl.push({ kind: "line", a: [rx, ry, -12.2], b: [rx, ry, 72], color: th.muted, lw: 0.9 });
+    for (const ze of [-12.2, -0.7, 0, 15, 32, 48, 59.5, 72]) {
+      const lbl = ze === -0.7 ? "GL (-0.7m)" : (ze === -12.2 ? "Tip Ø500 (-11.5m)" : `+${ze}m`);
+      dl.push({ kind: "label", pt: [rx - 0.5, ry, ze], text: lbl, color: ze === -12.2 ? "#16a34a" : th.muted });
+    }
+    if (state.caseKey === "wind0" || state.caseKey === "wind60" || state.caseKey === "wind180" || state.caseKey === "seis0") {
+      const ang = state.caseKey === "wind60" ? Math.PI / 3 : (state.caseKey === "wind180" ? Math.PI : 0);
+      const isSeis = state.caseKey === "seis0";
+      const col = isSeis ? "#ef4444" : "#0ea5e9";
+      const lblTxt = isSeis ? "Gempa SNI 1726 SE" : (state.caseKey === "wind180" ? "Angin 180° (Uplift)" : "Angin TIA-222-I");
+      for (const za of [20, 46, 68]) {
+        dl.push({ kind: "arrow", a: [-Math.cos(ang)*9.5, -Math.sin(ang)*9.5, za], b: [-Math.cos(ang)*4.2, -Math.sin(ang)*4.2, za],
+                  color: col, label: za === 68 ? lblTxt : "" });
+      }
+    }
+  }
+
+  // Project & Depth Sort
+  const proj = [];
+  for (const it of dl) {
+    if (it.kind === "line" || it.kind === "member" || it.kind === "arrow") {
+      const pa = project(it.a[0], it.a[1], it.a[2], cam, W, H);
+      const pb = project(it.b[0], it.b[1], it.b[2], cam, W, H);
+      if (!pa || !pb) continue;
+      const depth = 0.5 * (pa.depth + pb.depth);
+      proj.push({ ...it, pa, pb, depth });
+      if (it.kind === "member") hitItems.push({ kind: "seg", x1: pa.sx, y1: pa.sy, x2: pb.sx, y2: pb.sy, depth, meta: it.meta });
+    } else if (it.kind === "poly") {
+      const ppts = []; let sd = 0, ok = true;
+      for (const p of it.pts) { const pp = project(p[0], p[1], p[2], cam, W, H); if (!pp) { ok = false; break; } ppts.push(pp); sd += pp.depth; }
+      if (!ok) continue;
+      const depth = sd / ppts.length;
+      proj.push({ ...it, ppts, depth });
+      if (it.meta && it.meta.kind === "pile") {
+        hitItems.push({ kind: "pt", x: ppts.reduce((s,q)=>s+q.sx,0)/ppts.length, y: ppts.reduce((s,q)=>s+q.sy,0)/ppts.length, r: 16, depth, meta: it.meta });
+      }
+    } else if (it.kind === "label") {
+      const pp = project(it.pt[0], it.pt[1], it.pt[2], cam, W, H);
+      if (!pp) continue;
+      proj.push({ ...it, pp, depth: pp.depth - 0.5 });
+    }
+  }
+  proj.sort((a, b) => b.depth - a.depth);
+
+  for (const it of proj) {
+    if (it.kind === "line" || it.kind === "member") {
+      ctx.beginPath(); ctx.moveTo(it.pa.sx, it.pa.sy); ctx.lineTo(it.pb.sx, it.pb.sy);
+      ctx.strokeStyle = it.color; ctx.lineWidth = it.lw; ctx.lineCap = "round"; ctx.stroke();
+    } else if (it.kind === "poly") {
+      ctx.save(); ctx.globalAlpha = it.alpha;
+      ctx.beginPath(); ctx.moveTo(it.ppts[0].sx, it.ppts[0].sy);
+      for (let i=1; i<it.ppts.length; i++) ctx.lineTo(it.ppts[i].sx, it.ppts[i].sy);
+      ctx.closePath(); ctx.fillStyle = it.fill; ctx.fill();
+      ctx.strokeStyle = it.stroke; ctx.lineWidth = 0.8; ctx.stroke(); ctx.restore();
+    } else if (it.kind === "arrow") {
+      ctx.beginPath(); ctx.moveTo(it.pa.sx, it.pa.sy); ctx.lineTo(it.pb.sx, it.pb.sy);
+      ctx.strokeStyle = it.color; ctx.lineWidth = 2.2; ctx.stroke();
+      const ang = Math.atan2(it.pb.sy - it.pa.sy, it.pb.sx - it.pa.sx);
+      ctx.beginPath(); ctx.moveTo(it.pb.sx, it.pb.sy);
+      ctx.lineTo(it.pb.sx - 9*Math.cos(ang-0.4), it.pb.sy - 9*Math.sin(ang-0.4));
+      ctx.lineTo(it.pb.sx - 9*Math.cos(ang+0.4), it.pb.sy - 9*Math.sin(ang+0.4));
+      ctx.closePath(); ctx.fillStyle = it.color; ctx.fill();
+      if (it.label) { ctx.font = "600 12px ui-sans-serif, system-ui, sans-serif"; ctx.fillStyle = it.color; ctx.fillText(it.label, it.pa.sx, it.pa.sy - 6); }
+    } else if (it.kind === "label") {
+      ctx.font = "12px ui-monospace, SFMono-Regular, monospace"; ctx.fillStyle = it.color; ctx.fillText(it.text, it.pp.sx, it.pp.sy);
+    }
+  }
+}
+
+// ============================================================================
+// 4. INTERACTION & INSPECTOR
+// ============================================================================
+function distSeg(px, py, x1, y1, x2, y2) {
+  const dx = x2-x1, dy = y2-y1, l2 = dx*dx+dy*dy;
+  if (l2 === 0) return Math.hypot(px-x1, py-y1);
+  const t = Math.max(0, Math.min(1, ((px-x1)*dx+(py-y1)*dy)/l2));
+  return Math.hypot(px-(x1+t*dx), py-(y1+t*dy));
+}
+function pickAt(mx, my) {
+  let best = null, bs = 10;
+  for (const h of hitItems) {
+    if (h.kind === "seg") { const d = distSeg(mx, my, h.x1, h.y1, h.x2, h.y2); if (d < bs) { bs = d; best = h.meta; } }
+    else { const d = Math.hypot(mx-h.x, my-h.y); if (d < h.r && d < bs + 6) { bs = d; best = h.meta; } }
+  }
+  return best;
+}
+
+function renderInspector(meta) {
+  const box = document.getElementById("inspectorBox");
+  if (!meta) return;
+  if (meta.kind === "member") {
+    box.innerHTML = `
+      <div class="flex items-center justify-between">
+        <span class="font-semibold">Panel ${meta.pnl} · ${meta.type}</span>
+        <span class="font-mono font-bold text-[var(--success)]">D/C = ${meta.dc.toFixed(3)}</span>
+      </div>
+      <div class="grid grid-cols-2 gap-1 text-xs pt-1 border-t border-[var(--border)]">
+        <span class="text-[var(--muted-foreground)]">Profil Baja</span><span class="font-mono font-semibold text-right">${meta.sec}</span>
+        <span class="text-[var(--muted-foreground)]">Panjang</span><span class="font-mono text-right">${meta.L} m</span>
+        <span class="text-[var(--muted-foreground)]">Gaya Aksial N</span><span class="font-mono text-right">${meta.N} kN</span>
+        <span class="text-[var(--muted-foreground)]">Status TIA-222-I</span><span class="font-semibold text-right text-[var(--success)]">PASS (0 #)</span>
+      </div>`;
+  } else if (meta.kind === "pile") {
+    const isComp = meta.P_kN >= 0;
+    const cap = isComp ? 1208.5 : 376.1;
+    const dc = (Math.abs(meta.P_kN) / cap).toFixed(2);
+    const modeLbl = isComp ? "Tekan (+)" : "Uplift (−)";
+    box.innerHTML = `
+      <div class="flex items-center justify-between">
+        <span class="font-semibold">Pile Optimal Leg ${meta.leg} #${meta.pile}</span>
+        <span class="font-mono font-bold text-[var(--success)]">D/C = ${dc}</span>
+      </div>
+      <div class="grid grid-cols-2 gap-1 text-xs pt-1 border-t border-[var(--border)]">
+        <span class="text-[var(--muted-foreground)]">Dimensi / Mutu</span><span class="font-mono font-semibold text-right">Ø500 (-11.5m) · fc'30</span>
+        <span class="text-[var(--muted-foreground)]">Aksial (${modeLbl})</span><span class="font-mono text-right">${meta.P_kN} kN</span>
+        <span class="text-[var(--muted-foreground)]">Kapasitas LRFD</span><span class="font-mono text-right">${cap} kN (φ=0.55)</span>
+        <span class="text-[var(--muted-foreground)]">Geser / Momen</span><span class="font-mono text-right">${meta.V_kN} kN / ${meta.M_kNm} kNm</span>
+        <span class="text-[var(--muted-foreground)]">Defleksi Kepala</span><span class="font-mono text-right">${meta.u_mm} mm (≪10)</span>
+      </div>`;
+  }
+}
+
+function updateLegend() {
+  const box = document.getElementById("legendBox");
+  const pileLeg = `
+    <div class="pt-1.5 border-t border-[var(--border)] flex flex-wrap gap-x-3 gap-y-1">
+      <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#0284c7]"></span>Pile Tekan (+)</span>
+      <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#e11d48]"></span>Pile Tarik / Uplift (−)</span>
+    </div>`;
+  if (state.colorMode === "dc") {
+    box.innerHTML = `
+      <div class="font-semibold">Rasio D/C Batang (TIA-222-I)</div>
+      <div class="grid grid-cols-2 gap-x-3 gap-y-1">
+        <div class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded bg-[#ef4444]"></span>0.90 – 0.96</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded bg-[#f97316]"></span>0.80 – 0.90</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded bg-[#eab308]"></span>0.65 – 0.80</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded bg-[#22c55e]"></span>0.45 – 0.65</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded bg-[#06b6d4]"></span>0.20 – 0.45</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded bg-[#64748b]"></span>&lt; 0.20</div>
+      </div>${pileLeg}`;
+  } else {
+    box.innerHTML = `
+      <div class="font-semibold">Tipe Elemen 3-Kaki Segitiga</div>
+      <div class="grid grid-cols-2 gap-x-3 gap-y-1">
+        <div class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded bg-[#2563eb]"></span>LEG (Kaki Utama)</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded bg-[#10b981]"></span>XBR (Diagonal)</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded bg-[#f59e0b]"></span>HOR (Horizontal)</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded bg-[#8b5cf6]"></span>PBR (Plan Bracing)</div>
+        <div class="flex items-center gap-1.5"><span class="w-3 h-1.5 rounded bg-[#64748b]"></span>RED (Redundant)</div>
+      </div>${pileLeg}`;
+  }
+}
+
+let dragMode = null, lastX = 0, lastY = 0, moved = false;
+canvas.addEventListener("pointerdown", e => {
+  camTarget = null; canvas.setPointerCapture(e.pointerId);
+  dragMode = (e.button === 2 || e.shiftKey) ? "pan" : "orbit";
+  lastX = e.clientX; lastY = e.clientY; moved = false;
+});
+canvas.addEventListener("contextmenu", e => e.preventDefault());
+canvas.addEventListener("pointermove", e => {
+  const rect = canvas.getBoundingClientRect(), mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  if (dragMode) {
+    const dx = e.clientX - lastX, dy = e.clientY - lastY;
+    if (Math.hypot(dx, dy) > 2) moved = true;
+    lastX = e.clientX; lastY = e.clientY;
+    if (dragMode === "orbit") { state.az -= dx * 0.008; state.el = Math.max(-0.55, Math.min(1.52, state.el + dy * 0.008)); }
+    else {
+      const ps = state.dist * 0.0018, ca = Math.cos(state.az), sa = Math.sin(state.az);
+      state.tx += sa * dx * ps; state.ty -= ca * dx * ps; state.tz = Math.max(-16, Math.min(76, state.tz + dy * ps));
+    }
+    document.getElementById("hoverTip").classList.add("hidden");
+  } else {
+    const hit = pickAt(mx, my); state.hovered = hit;
+    const tip = document.getElementById("hoverTip");
+    if (hit) {
+      canvas.style.cursor = "pointer"; tip.classList.remove("hidden");
+      tip.style.left = Math.min(rect.width - 230, mx + 14) + "px"; tip.style.top = Math.max(8, my - 12) + "px";
+      tip.innerHTML = hit.kind === "member"
+        ? `<div class="font-semibold">Panel ${hit.pnl} · ${hit.type} (${hit.sec})</div><div class="text-[var(--muted-foreground)] font-mono">N=${hit.N} kN · D/C=<b>${hit.dc.toFixed(3)}</b></div>`
+        : `<div class="font-semibold">Bored Pile Ø500 (-11.5m) #${hit.pile} · Leg ${hit.leg}</div><div class="text-[var(--muted-foreground)] font-mono">P=${hit.P_kN} kN · M=${hit.M_kNm} kN·m</div>`;
+    } else { canvas.style.cursor = "grab"; tip.classList.add("hidden"); }
+  }
+});
+canvas.addEventListener("pointerup", e => {
+  if (!moved && dragMode === "orbit") {
+    const rect = canvas.getBoundingClientRect(), hit = pickAt(e.clientX - rect.left, e.clientY - rect.top);
+    if (hit) { state.selected = hit; renderInspector(hit); }
+  }
+  dragMode = null;
+});
+canvas.addEventListener("wheel", e => { e.preventDefault(); camTarget = null; state.dist = Math.max(8, Math.min(220, state.dist * (e.deltaY > 0 ? 1.1 : 0.91))); }, { passive: false });
+
+document.querySelectorAll(".cam-btn").forEach(b => b.addEventListener("click", () => setCamera(b.dataset.cam)));
+document.querySelectorAll(".color-btn").forEach(b => b.addEventListener("click", () => {
+  state.colorMode = b.dataset.color;
+  document.querySelectorAll(".color-btn").forEach(x => {
+    const a = x.dataset.color === state.colorMode;
+    x.className = a ? "color-btn px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium"
+                    : "color-btn px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]";
+  });
+  updateLegend();
+}));
+document.getElementById("caseSelect").addEventListener("change", e => {
+  state.caseKey = e.target.value;
+  if (state.selected && state.selected.kind === "pile") {
+    const match = getActiveOptimalPiles().find(p => p.leg === state.selected.leg && p.pile === state.selected.pile);
+    if (match) { state.selected = { kind: "pile", ...match }; renderInspector(state.selected); }
+  }
+});
+document.getElementById("scaleSlider").addEventListener("input", e => { state.scale = Number(e.target.value); document.getElementById("scaleVal").textContent = `${state.scale}×`; });
+document.getElementById("animBtn").addEventListener("click", e => { state.animating = !state.animating; e.target.textContent = state.animating ? "⏸ Pause" : "▶ Play"; });
+["chkGhost","chkAnt","chkFnd","chkSoil","chkSprings","chkLabels"].forEach((id, i) => {
+  const props = ["showGhost","showAnt","showFnd","showSoil","showSprings","showLabels"];
+  document.getElementById(id).addEventListener("change", e => { state[props[i]] = e.target.checked; });
+});
+document.getElementById("toggleSidebarBtn").addEventListener("click", () => document.getElementById("sidebar").classList.toggle("hidden"));
+window.addEventListener("themechange", render);
+window.addEventListener("resize", render);
+
+document.getElementById("themeBtn").addEventListener("click", e => {
+  const isDark = document.documentElement.classList.toggle("dark");
+  e.target.textContent = isDark ? "☀️ Terang" : "🌙 Gelap";
+  render();
+});
+renderInspector(MESH.members.find(m => m.pnl === 20 && m.type === "LEG"));
+updateLegend();
+function loop() { if (state.animating && state.caseKey !== "none") state.phase += state.caseKey.startsWith("mode") ? 0.055 : 0.035; render(); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
